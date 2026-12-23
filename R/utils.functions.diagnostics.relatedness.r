@@ -846,6 +846,44 @@ copyMissing <- function(sim, x) {
   out
 }
 
+# Adds genotyping error to the called genotypes of a simulated genlight (coded
+# 0, 1, 2 as the count of the second allele), in two stages. Allelic dropout
+# (allelic.dropout) makes a heterozygote lose one allele and so look
+# homozygous for the allele kept (0 or 2, each with equal chance); homozygotes
+# are unaffected. Other typing error (other.typ.err) then miscalls each allele
+# of a genotype independently with that probability. Missing data is left as
+# is. Needs the genotypes coded 0, 1, 2.
+injectError <- function(sim, allelic.dropout, other.typ.err) {
+  if (allelic.dropout == 0 && other.typ.err == 0) return(sim)
+  g <- as.matrix(sim)
+  obs <- which(!is.na(g))
+  if (length(obs) == 0) return(sim)
+  gv <- g[obs]
+  # Stage 1: allelic dropout turns a heterozygote into a homozygote
+  if (allelic.dropout > 0) {
+    drop <- gv == 1 & stats::runif(length(gv)) < allelic.dropout
+    if (any(drop)) {
+      gv[drop] <- ifelse(stats::runif(sum(drop)) < 0.5, 0, 2)
+    }
+  }
+  # Stage 2: each allele is miscalled independently; the new count of the
+  # second allele is the alleles that stay plus the alleles flipped to it
+  if (other.typ.err > 0) {
+    alt_stay <- stats::rbinom(length(gv), gv, 1 - other.typ.err)
+    ref_to_alt <- stats::rbinom(length(gv), 2L - gv, other.typ.err)
+    gv <- alt_stay + ref_to_alt
+  }
+  g[obs] <- gv
+  out <- new("genlight", g, ind.names = indNames(sim),
+             loc.names = locNames(sim), pop = pop(sim), ploidy = ploidy(sim))
+  out@loc.all <- sim@loc.all
+  out@position <- sim@position
+  out@chromosome <- sim@chromosome
+  out@other <- sim@other
+  if (is(sim, "dartR")) out <- methods::as(out, "dartR")
+  out
+}
+
 # Variance of each estimator, by relationship class
 calcVar <- function(inputDf, which_tests){
   lapply(inputDf, function(df) {

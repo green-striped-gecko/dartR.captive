@@ -28,6 +28,8 @@ gl.diagnostics.relatedness(
   includedPed = FALSE,
   biasOut = FALSE,
   simMissing = TRUE,
+  allelic.dropout = 0,
+  other.typ.err = 0,
   Ne = NULL,
   neest.path = NULL,
   analysisUnit = c("generation", "pooled"),
@@ -118,6 +120,15 @@ of estimated minus pedigree kinship), by relationship class
 \item{simMissing}{Logical. If TRUE, each simulated individual takes the
 missing loci of a random individual of x from the same population, so
 the estimators face the missing data of x [default TRUE].}
+
+\item{allelic.dropout}{Genotyping error: the probability that a
+heterozygous simulated genotype loses one allele and is scored as a
+homozygote (0 or 2 with equal chance), the asymmetric error that most
+inflates apparent relatedness. From 0 to 1 [default 0, no dropout].}
+
+\item{other.typ.err}{Genotyping error: the probability that each allele of
+a simulated genotype is miscalled, applied independently to both alleles
+after any dropout. From 0 to 1 [default 0, no typing error].}
 
 \item{Ne}{Effective population size of each population of x, one value
 or one per population in the order of \code{levels(pop(x))}
@@ -271,12 +282,14 @@ root mean square of the same differences, by class.
 }
 
 \subsection{What is not simulated}{
-Genotyping error is not simulated: missing data are copied from x, but
-lost heterozygote calls, allelic dropout and paralogous loci (loci
-heterozygous in nearly every individual) are not, so for data with these
-problems the bias is under-reported; remove such loci before running the
-function. Loci are placed on a simulated map, so the linkage between the
-loci of x is not reproduced. Substructure within the populations of x
+Genotyping error is simulated only when asked for: missing data are copied
+from x, and \code{allelic.dropout} and \code{other.typ.err} add dropout and
+miscall error, but with both at 0 (the default) the genotypes are
+error-free, so for data with real genotyping problems the bias is
+under-reported unless these are set; paralogous loci (loci heterozygous in
+nearly every individual) are not simulated, so remove them before running
+the function. Loci are placed on a simulated map, so the linkage between
+the loci of x is not reproduced. Substructure within the populations of x
 (e.g. sites within a lineage) is reproduced only when the sites are given
 as the populations of x.
 }

@@ -412,3 +412,50 @@ test_that("ExtractParents keeps an individual stored in two generations once", {
   p <- ExtractParents(sims, 1)
   expect_equal(sort(p$id), c("A", "B", "C"))
 })
+
+test_that("injectError with no error leaves genotypes unchanged", {
+  x <- testset.gl[1:8, 1:40]
+  expect_identical(as.matrix(injectError(x, 0, 0)), as.matrix(x))
+})
+
+test_that("allelic dropout turns heterozygotes into homozygotes", {
+  set.seed(1)
+  x <- testset.gl[1:8, 1:40]
+  g0 <- as.matrix(x)
+  d1 <- as.matrix(injectError(x, allelic.dropout = 1, other.typ.err = 0))
+  # every called heterozygote is now a homozygote; missing data is unchanged
+  expect_equal(sum(d1[!is.na(g0) & g0 == 1] == 1), 0)
+  expect_true(all(d1[!is.na(g0) & g0 == 1] %in% c(0, 2)))
+  expect_identical(is.na(d1), is.na(g0))
+})
+
+test_that("a typing error of 1 flips every allele (g -> 2 - g)", {
+  x <- testset.gl[1:8, 1:40]
+  g0 <- as.matrix(x)
+  obs <- !is.na(g0)
+  e1 <- as.matrix(injectError(x, allelic.dropout = 0, other.typ.err = 1))
+  expect_equal(e1[obs], 2 - g0[obs])
+})
+
+test_that("allelic dropout hits about the requested fraction of heterozygotes", {
+  set.seed(42)
+  x <- testset.gl[1:50, 1:200]
+  g0 <- as.matrix(x)
+  het <- which(!is.na(g0) & g0 == 1)
+  d <- as.matrix(injectError(x, allelic.dropout = 0.5, other.typ.err = 0))
+  dropped <- mean(d[het] != 1)
+  expect_gt(length(het), 100)          # enough hets for the proportion to settle
+  expect_equal(dropped, 0.5, tolerance = 0.1)
+})
+
+test_that("allelic.dropout and other.typ.err are validated", {
+  skip_if_no_coancestry()
+  expect_error(
+    gl.diagnostics.relatedness(testset.gl[1:10, 1:50], allelic.dropout = 1.5,
+                               verbose = 0),
+    "allelic.dropout must be a single number between 0 and 1")
+  expect_error(
+    gl.diagnostics.relatedness(testset.gl[1:10, 1:50], other.typ.err = -0.1,
+                               verbose = 0),
+    "other.typ.err must be a single number between 0 and 1")
+})

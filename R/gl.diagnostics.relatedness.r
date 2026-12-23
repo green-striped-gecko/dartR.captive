@@ -76,6 +76,13 @@
 #' @param simMissing Logical. If TRUE, each simulated individual takes the
 #'   missing loci of a random individual of x from the same population, so
 #'   the estimators face the missing data of x [default TRUE].
+#' @param allelic.dropout Genotyping error: the probability that a
+#'   heterozygous simulated genotype loses one allele and is scored as a
+#'   homozygote (0 or 2 with equal chance), the asymmetric error that most
+#'   inflates apparent relatedness. From 0 to 1 [default 0, no dropout].
+#' @param other.typ.err Genotyping error: the probability that each allele of
+#'   a simulated genotype is miscalled, applied independently to both alleles
+#'   after any dropout. From 0 to 1 [default 0, no typing error].
 #' @param Ne Effective population size of each population of x, one value
 #'   or one per population in the order of \code{levels(pop(x))}
 #'   [default NULL, which estimates it with \code{dartR.popgen::gl.LDNe}
@@ -188,12 +195,14 @@
 #' }
 #'
 #' \subsection{What is not simulated}{
-#' Genotyping error is not simulated: missing data are copied from x, but
-#' lost heterozygote calls, allelic dropout and paralogous loci (loci
-#' heterozygous in nearly every individual) are not, so for data with these
-#' problems the bias is under-reported; remove such loci before running the
-#' function. Loci are placed on a simulated map, so the linkage between the
-#' loci of x is not reproduced. Substructure within the populations of x
+#' Genotyping error is simulated only when asked for: missing data are copied
+#' from x, and \code{allelic.dropout} and \code{other.typ.err} add dropout and
+#' miscall error, but with both at 0 (the default) the genotypes are
+#' error-free, so for data with real genotyping problems the bias is
+#' under-reported unless these are set; paralogous loci (loci heterozygous in
+#' nearly every individual) are not simulated, so remove them before running
+#' the function. Loci are placed on a simulated map, so the linkage between
+#' the loci of x is not reproduced. Substructure within the populations of x
 #' (e.g. sites within a lineage) is reproduced only when the sites are given
 #' as the populations of x.
 #' }
@@ -294,6 +303,8 @@ gl.diagnostics.relatedness <- function(
     includedPed = FALSE,
     biasOut = FALSE,
     simMissing = TRUE,
+    allelic.dropout = 0,
+    other.typ.err = 0,
     Ne = NULL,
     neest.path = NULL,
     analysisUnit = c("generation", "pooled"),
@@ -366,6 +377,14 @@ gl.diagnostics.relatedness <- function(
   }
   if (!(identical(genToSave, "all") || is.numeric(genToSave))) {
     stop(error("genToSave must be 'all' or a numeric vector\n"))
+  }
+  if (!is.numeric(allelic.dropout) || length(allelic.dropout) != 1 ||
+      is.na(allelic.dropout) || allelic.dropout < 0 || allelic.dropout > 1) {
+    stop(error("allelic.dropout must be a single number between 0 and 1\n"))
+  }
+  if (!is.numeric(other.typ.err) || length(other.typ.err) != 1 ||
+      is.na(other.typ.err) || other.typ.err < 0 || other.typ.err > 1) {
+    stop(error("other.typ.err must be a single number between 0 and 1\n"))
   }
   if (includedPed && is.null(x@other$ind.metrics)) {
     stop(error(
@@ -620,6 +639,19 @@ if (!all(keep.loc)) x <- x[, keep.loc]
         cat(warn(
           "  The simulated data do not have the loci of x, so its missing",
           "data pattern is not copied (simMissing ignored)\n"))
+      }
+    }
+    # Genotyping error, applied to the called genotypes after missing data is
+    # set, so the estimators face realistic noise: allelic dropout makes a
+    # heterozygote look homozygous, other typing error miscalls alleles
+    if (allelic.dropout > 0 || other.typ.err > 0) {
+      finalSimOutput <- lapply(finalSimOutput, injectError,
+                               allelic.dropout = allelic.dropout,
+                               other.typ.err = other.typ.err)
+      if (verbose >= 2) {
+        cat(report("  Genotyping error added (allelic dropout",
+                   allelic.dropout, ", other typing error", other.typ.err,
+                   ")\n"))
       }
     }
     finalClassValues[["SimOutput"]] <- finalSimOutput

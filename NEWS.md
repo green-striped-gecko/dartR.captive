@@ -1,5 +1,11 @@
 # dartR.captive 1.3.1
 
+* `gl.diagnostics.relatedness()` gains `allelic.dropout` and `other.typ.err`
+  arguments (both default 0) that add genotyping error to the simulated
+  genotypes: allelic dropout scores a heterozygote as a homozygote, and other
+  typing error miscalls each allele independently. With both at 0 the
+  simulated genotypes are error-free, as before.
+
 * `gl.test.offspring()` no longer stops with "Allele frequencies must be
   finite and in [0,1]" when it estimates the allele frequencies from about
   `1 / (2 * epsilon)` individuals or more (50 at the default) and a locus
