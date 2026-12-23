@@ -1,5 +1,13 @@
 # dartR.captive 1.3.1
 
+* `gl.diagnostics.relatedness()` gains a `sib_mating` argument (default 0,
+  random mating). A value above 0 simulates that proportion of full-sib
+  matings, producing inbred offspring whose full-sib pairs are reported as a
+  new `inbred_full_sibs` relationship class (full sibs whose parents are
+  related, so their kinship exceeds the 0.25 of outbred full sibs). The class
+  has no single expected kinship, so its diagnostic plots carry no reference
+  line.
+
 * `gl.test.offspring()` no longer stops with "Allele frequencies must be
   finite and in [0,1]" when it estimates the allele frequencies from about
   `1 / (2 * epsilon)` individuals or more (50 at the default) and a locus

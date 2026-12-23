@@ -38,6 +38,13 @@
 #'   [default all but "trioml"].
 #' @param run_sim Logical. If TRUE, simulate data that mirror x and measure
 #'   bias against the simulated pedigree [default FALSE].
+#' @param sib_mating Proportion of matings that are between full sibs in the
+#'   simulated generations, from 0 (random mating, the default) to 1. A value
+#'   above 0 produces inbred offspring, whose full-sib pairs are reported as
+#'   the \code{inbred_full_sibs} class (full sibs whose parents are related, so
+#'   their kinship exceeds the 0.25 of outbred full sibs). Needs a dartR.sim
+#'   that supports \code{sib_mating_phase2}; otherwise it is ignored with a
+#'   warning [default 0].
 #' @param IncludePlots Logical. If TRUE, build and return plots
 #'   [default FALSE].
 #' @param plotOut Logical. If TRUE, print the plots (requires
@@ -149,10 +156,12 @@
 #' called in at least 99\% of individuals (the threshold is lowered in steps
 #' of 0.01 until 100 loci pass; negative values are set to 0), because
 #' heterozygote calls lost at poorly called loci inflate F. Mating is random
-#' afterwards (sib_mating_phase2 = 0), so the founders' inbreeding is not
-#' passed on to their offspring.
+#' afterwards by default (sib_mating_phase2 = 0), so the founders' inbreeding
+#' is not passed on to their offspring; \code{sib_mating} > 0 adds full-sib
+#' matings, which do produce inbred offspring (the inbred_full_sibs class).
 #' \item Mating: parents are drawn with replacement (replace_parents), so an
-#' individual can mate with several partners and half sibs occur.
+#' individual can mate with several partners and half sibs occur. A proportion
+#' \code{sib_mating} of matings are between full sibs.
 #' \item Samples: every stored generation holds a sample with the sample
 #' sizes of x (real_sample_size), including the founders (generation 0,
 #' store_founders), and simulated genotypes take the missing data of x
@@ -179,7 +188,9 @@
 #' founders unrelated to each other; a founder's kinship with itself is
 #' (1 + F) / 2, with F its realised inbreeding. Each pair also gets its
 #' closest relationship class (column RelDegree): parent_offspring,
-#' full_sibs, half_sibs, grandparent_grandchild, avuncular (aunt or uncle and
+#' full_sibs, inbred_full_sibs (full sibs whose parents are related, so their
+#' kinship is above 0.25; produced by sib_mating),
+#' half_sibs, grandparent_grandchild, avuncular (aunt or uncle and
 #' niece or nephew), full_first_cousins, great_grandparent_grandchild,
 #' half_avuncular, half_first_cousins, second_cousins, other_relatives
 #' (pedigree kinship above 0 but none of these classes) or unrelated
@@ -278,6 +289,7 @@ gl.diagnostics.relatedness <- function(
     which_tests = c("wang", "lynchli", "lynchrd", "ritland", "quellergt",
                     "dyadml"),
     run_sim = FALSE,
+    sib_mating = 0,
     IncludePlots = FALSE,
     plotOut = FALSE,
     varOut = FALSE,
@@ -354,6 +366,10 @@ gl.diagnostics.relatedness <- function(
   }
   if (!is.logical(run_sim) || length(run_sim) != 1) {
     stop(error("run_sim must be TRUE or FALSE\n"))
+  }
+  if (!is.numeric(sib_mating) || length(sib_mating) != 1 ||
+      is.na(sib_mating) || sib_mating < 0 || sib_mating > 1) {
+    stop(error("sib_mating must be a single number between 0 and 1\n"))
   }
   if (!is.logical(IncludePlots) || length(IncludePlots) != 1) {
     stop(error("IncludePlots must be TRUE or FALSE\n"))
@@ -505,7 +521,16 @@ if (!all(keep.loc)) x <- x[, keep.loc]
         real_freq = simVariableValue(ref_variables, "real_freq"),
         real_pops = "TRUE", real_pop_size = "TRUE",
         replace_parents = "TRUE", real_inbreeding = "TRUE",
-        sib_mating_phase2 = "0")
+        sib_mating_phase2 = as.character(sib_mating))
+      # A non-zero sib_mating produces inbred offspring, flagged as the
+      # inbred_full_sibs class. Needs a dartR.sim that knows sib_mating_phase2;
+      # warn rather than mislead if it does not
+      if (sib_mating > 0 &&
+          length(simVariableValue(sim.shipped, "sib_mating_phase2")) == 0 &&
+          verbose >= 1) {
+        cat(warn("  The installed dartR.sim does not support sib_mating_phase2;",
+                 "sib_mating is ignored and no inbred full sibs are simulated\n"))
+      }
       # shrinking toward the mean of the populations and migration between
       # them need at least two populations
       if (nPop(x) > 1) {
