@@ -412,3 +412,37 @@ test_that("ExtractParents keeps an individual stored in two generations once", {
   p <- ExtractParents(sims, 1)
   expect_equal(sort(p$id), c("A", "B", "C"))
 })
+
+test_that("baseFreq gives per-population alt-allele frequencies", {
+  # 4 individuals, 3 loci, two populations; alt-allele counts 0/1/2
+  m <- matrix(c(0, 2, 1,
+                2, 2, 0,
+                0, 0, 0,
+                2, 2, 2), nrow = 4, byrow = TRUE)
+  g <- new("genlight", m, pop = c("A", "A", "B", "B"))
+  ff <- baseFreq(g, c("A", "B"))
+  expect_length(ff, 2)
+  expect_equal(ff[[1]], c(0.5, 1.0, 0.25))   # pop A: colMeans / 2
+  expect_equal(ff[[2]], c(0.5, 0.5, 0.5))    # pop B
+  # a population absent from base.pop takes the pooled frequency
+  ffz <- baseFreq(g, c("A", "Z"))
+  expect_equal(ffz[[2]], c(0.5, 0.75, 0.375))
+  # a locus with no call anywhere becomes 0.5, so there is no NA
+  m2 <- m; m2[, 2] <- NA
+  g2 <- new("genlight", m2, pop = c("A", "A", "B", "B"))
+  expect_equal(baseFreq(g2, "A")[[1]][2], 0.5)
+  expect_false(anyNA(unlist(baseFreq(g2, c("A", "B")))))
+})
+
+test_that("base.pop is validated", {
+  skip_if_no_coancestry()
+  expect_error(
+    gl.diagnostics.relatedness(testset.gl[1:10, 1:50], base.pop = "x",
+                               verbose = 0),
+    "base.pop must be a genlight")
+  expect_error(
+    gl.diagnostics.relatedness(testset.gl[1:10, 1:50],
+                               base.pop = testset.gl[1:10, 1:20],
+                               verbose = 0),
+    "same loci as x")
+})

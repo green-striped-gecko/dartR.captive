@@ -28,6 +28,14 @@
 #' @param sim_variables Path to the simulation variable file for
 #'   \code{dartR.sim::gl.sim.WF.run} [default NULL, which builds one that
 #'   mirrors x; see Details]. A file given here is used as it is.
+#' @param base.pop A genlight with the same loci as x (in the same order)
+#'   whose allele frequencies seed the simulated founders, used when x is a
+#'   sample of close relatives whose own frequencies are biased. Its
+#'   per-population frequencies are used for the matching populations of x (a
+#'   population not in base.pop takes the pooled frequency); x still provides
+#'   the loci, populations, sample sizes and inbreeding. Needs run_sim = TRUE
+#'   and a dartR.sim that supports founder_freq; otherwise it is ignored with
+#'   a warning [default NULL, founders take their frequencies from x].
 #' @param which_tests Relatedness estimators of \code{gl.relatedness}: any
 #'   of "wang", "lynchli", "lynchrd", "ritland", "quellergt",
 #'   "dyadml" and "trioml". rrBLUP (genomic relationship matrix) is always
@@ -275,6 +283,7 @@ gl.diagnostics.relatedness <- function(
     cleanup = FALSE,
     ref_variables = NULL,
     sim_variables = NULL,
+    base.pop = NULL,
     which_tests = c("wang", "lynchli", "lynchrd", "ritland", "quellergt",
                     "dyadml"),
     run_sim = FALSE,
@@ -341,6 +350,21 @@ gl.diagnostics.relatedness <- function(
   }
   if (!is.null(sim_variables) && !file.exists(sim_variables)) {
     stop(error("sim_variables file not found: ", sim_variables, "\n"))
+  }
+  # base.pop supplies the founders' allele frequencies, so it must have the
+  # same loci as x, in the same order
+  if (!is.null(base.pop)) {
+    if (!is(base.pop, "genlight")) {
+      stop(error("base.pop must be a genlight object\n"))
+    }
+    if (nLoc(base.pop) != nLoc(x) ||
+        !identical(locNames(base.pop), locNames(x))) {
+      stop(error("base.pop must have the same loci as x, in the same order\n"))
+    }
+    if (!isTRUE(run_sim) && verbose >= 1) {
+      cat(warn("  base.pop only affects the simulation; it is ignored when",
+               "run_sim = FALSE\n"))
+    }
   }
 
 
@@ -572,12 +596,29 @@ if (!all(keep.loc)) x <- x[, keep.loc]
       }
       sim_variables <- simVariableFile(sim.shipped, sim.changes)
     }
+    # base.pop gives the founders unbiased allele frequencies: one vector per
+    # population of x in the order of its levels (a population absent from
+    # base.pop takes the pooled frequency), passed to gl.sim.WF.run as
+    # founder_freq. Needs a dartR.sim that has the argument
+    founder_freq <- NULL
+    if (!is.null(base.pop)) {
+      if ("founder_freq" %in% names(formals(dartR.sim::gl.sim.WF.run))) {
+        founder_freq <- baseFreq(base.pop, levels(pop(x)))
+        if (verbose >= 2) {
+          cat(report("  Founder frequencies taken from base.pop, not from x\n"))
+        }
+      } else if (verbose >= 1) {
+        cat(warn("  The installed dartR.sim does not support founder_freq;",
+                 "base.pop is ignored and founder frequencies come from x\n"))
+      }
+    }
     sim_new <- new("DartSim",
                    input_data = x,
                    table_input = ref_variables,
                    sim_input = sim_variables,
                    gen_number = numberGenerations,
-                   number_iterations = numberIterations)
+                   number_iterations = numberIterations,
+                   founder_freq = founder_freq)
 
     dartSim <- do_sim(sim_new)
 

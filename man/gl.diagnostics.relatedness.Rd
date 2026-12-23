@@ -10,6 +10,7 @@ gl.diagnostics.relatedness(
   cleanup = FALSE,
   ref_variables = NULL,
   sim_variables = NULL,
+  base.pop = NULL,
   which_tests = c("wang", "lynchli", "lynchrd", "ritland", "quellergt", "dyadml"),
   run_sim = FALSE,
   IncludePlots = FALSE,
@@ -52,6 +53,15 @@ mirrors x; see Details].}
 \item{sim_variables}{Path to the simulation variable file for
 \code{dartR.sim::gl.sim.WF.run} [default NULL, which builds one that
 mirrors x; see Details]. A file given here is used as it is.}
+
+\item{base.pop}{A genlight with the same loci as x (in the same order)
+whose allele frequencies seed the simulated founders, used when x is a
+sample of close relatives whose own frequencies are biased. Its
+per-population frequencies are used for the matching populations of x (a
+population not in base.pop takes the pooled frequency); x still provides
+the loci, populations, sample sizes and inbreeding. Needs run_sim = TRUE
+and a dartR.sim that supports founder_freq; otherwise it is ignored with
+a warning [default NULL, founders take their frequencies from x].}
 
 \item{which_tests}{Relatedness estimators of \code{gl.relatedness}: any
 of "wang", "lynchli", "lynchrd", "ritland", "quellergt",
