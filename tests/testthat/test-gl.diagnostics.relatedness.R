@@ -412,3 +412,36 @@ test_that("ExtractParents keeps an individual stored in two generations once", {
   p <- ExtractParents(sims, 1)
   expect_equal(sort(p$id), c("A", "B", "C"))
 })
+
+test_that("classifyPairs separates distinct classes and shows overlap", {
+  set.seed(1)
+  n <- 200
+  sep <- data.frame(
+    RelDegree = rep(c("full_sibs", "unrelated"), each = n),
+    wang = c(rnorm(n, 0.25, 0.03), rnorm(n, 0.0, 0.03)),
+    stringsAsFactors = FALSE)
+  r <- classifyPairs(sep, "wang")
+  conf <- r$confusion$wang
+  expect_length(r$assigned$wang, 2 * n)
+  # well-separated classes are classified almost perfectly
+  expect_gt(sum(diag(conf)) / sum(conf), 0.97)
+  # rows ordered by the kinship ranking (full_sibs before unrelated)
+  expect_equal(rownames(conf), c("full_sibs", "unrelated"))
+
+  ov <- data.frame(
+    RelDegree = rep(c("full_sibs", "half_sibs"), each = n),
+    wang = c(rnorm(n, 0.25, 0.12), rnorm(n, 0.125, 0.12)),
+    stringsAsFactors = FALSE)
+  co <- classifyPairs(ov, "wang")$confusion$wang
+  # overlapping classes misclassify, so off-diagonal mass is present
+  expect_gt(sum(co) - sum(diag(co)), 0)
+  expect_lt(sum(diag(co)) / sum(co), 0.95)
+})
+
+test_that("classifyOut needs a pedigree", {
+  skip_if_no_coancestry()
+  expect_error(
+    gl.diagnostics.relatedness(testset.gl[1:10, 1:50], classifyOut = TRUE,
+                               verbose = 0),
+    "Cannot classify pairs without a pedigree")
+})
