@@ -59,6 +59,11 @@
 #'   inbreeding [default FALSE].
 #' @param e9Path Path to the folder with the EMIBD9 binaries, needed when
 #'   \code{run.e9 = TRUE} [default NULL].
+#' @param run.king Logical. If TRUE, also estimate kinship with the
+#'   KING-robust estimator (Manichaikul et al. 2010), computed in R from
+#'   called genotypes and needing no allele frequencies. Added as an estimator
+#'   named "KING" alongside the coancestry estimators, the GRM and, if run,
+#'   EMIBD9 [default FALSE].
 #' @param verbose Verbosity: 0, silent or fatal errors; 1, begin and end and
 #'   warnings; 2, progress log, including Ne, founder inbreeding and family
 #'   sizes used; 3, progress and results summary; 5, full report
@@ -206,8 +211,9 @@
 #' simulation needs a recent dartR.sim (store_founders, store_pedigree,
 #' ne_phase2, inbreeding_founders, sample_families). Estimating Ne needs
 #' dartR.popgen and NeEstimator; reconstructing families needs COLONY; the
-#' EMIBD9 estimates need EMIBD9. A run of 2 iterations on 81 individuals and
-#' 557 loci takes about a minute.
+#' EMIBD9 estimates need EMIBD9. The optional KING-robust estimator
+#' (\code{run.king = TRUE}) is computed in R and needs nothing extra. A run of
+#' 2 iterations on 81 individuals and 557 loci takes about a minute.
 #' }
 #'
 #' @return An S4 object with the slots:
@@ -288,6 +294,7 @@ gl.diagnostics.relatedness <- function(
     run.e9 = FALSE,
     E9Inbreed = FALSE,
     e9Path = NULL,
+    run.king = FALSE,
     verbose = NULL,
     e9parallel = FALSE,
     nCores = 1,
@@ -376,6 +383,9 @@ gl.diagnostics.relatedness <- function(
     stop(error(
       "Cannot run EMIBD9 without the binary; please provide e9Path, the path",
       " to the folder containing the EMIBD9 binaries\n"))
+  }
+  if (!is.logical(run.king) || length(run.king) != 1 || is.na(run.king)) {
+    stop(error("run.king must be TRUE or FALSE\n"))
   }
   if (includedPed && run_sim && verbose >= 1) {
     cat(warn(
@@ -649,15 +659,19 @@ if (!all(keep.loc)) x <- x[, keep.loc]
   # estimators, rrBLUP and optionally EMIBD9 on one sample of individuals
   analyseSample <- function(g) {
     out <- stats::na.omit(cleanup_rel(g, testSelect = which_tests,
-                                      coancestry.path = coancestry.path))
+                                      coancestry.path = coancestry.path,
+                                      run.king = run.king))
+    # estimator columns present in out, in bind order (rrBLUP always; KING when
+    # requested), so the E9 merge's pivot_wider keeps them
+    base.tests <- c(which_tests, "rrBLUP")
+    if (isTRUE(run.king)) base.tests <- c(base.tests, "KING")
     if (isTRUE(run.e9)) {
       out <- runE9(g, e9Path, e9parallel = e9parallel, numCores = nCores) %>%
-        mergeE9Related(out, test_select = c(which_tests, "rrBLUP", "E9"))
+        mergeE9Related(out, test_select = c(base.tests, "E9"))
       if (isTRUE(E9Inbreed)) {
         out <- runE9(g, e9Path, e9parallel = e9parallel, numCores = nCores,
                      E9Inbreed = TRUE) %>%
-          mergeE9Related(out, test_select = c(which_tests, "rrBLUP", "E9",
-                                              "E9_Inbred"))
+          mergeE9Related(out, test_select = c(base.tests, "E9", "E9_Inbred"))
       }
     }
     out
@@ -683,6 +697,7 @@ if (!all(keep.loc)) x <- x[, keep.loc]
     })
   }
   which_tests <- c(which_tests, "rrBLUP")
+  if (isTRUE(run.king)) which_tests <- c(which_tests, "KING")
   if (isTRUE(run.e9)) which_tests <- c(which_tests, "E9")
   if (isTRUE(run.e9) && isTRUE(E9Inbreed)) {
     which_tests <- c(which_tests, "E9_Inbred")
