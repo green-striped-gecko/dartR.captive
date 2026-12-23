@@ -820,6 +820,28 @@ calcBias <- function(inputDf, which_tests){
   })
 }
 
+# Alternative-allele frequencies of a base population, as a list of one
+# vector per population named in pops (the order of the populations of x), for
+# gl.sim.WF.run's founder_freq. A population absent from base.pop takes the
+# pooled frequency; a locus with no call anywhere takes 0.5 (the q_neutral the
+# simulator falls back to), so the result has no NA. base.pop must have the
+# same loci as x, in the same order.
+baseFreq <- function(base.pop, pops) {
+  alt <- function(g) unname(colMeans(as.matrix(g), na.rm = TRUE) / 2)
+  pooled <- alt(base.pop)
+  pooled[is.na(pooled)] <- 0.5
+  bp.pops <- as.character(pop(base.pop))
+  lapply(pops, function(p) {
+    rows <- bp.pops == p
+    if (!any(rows)) {
+      return(pooled)
+    }
+    f <- alt(base.pop[rows, ])
+    f[is.na(f)] <- pooled[is.na(f)]
+    f
+  })
+}
+
 # Copies the missing-data pattern of x onto simulated genotypes: each
 # simulated individual takes the missing loci of an individual of x drawn at
 # random from the same population (from all of x when the population is not

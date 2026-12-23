@@ -31,10 +31,12 @@ setClass("DartSim",
            type = "character",
            input_data = "genlight",
            table_input = "character",
-           sim_input = "character", 
-           gen_number = "numeric", 
-           number_iterations = "numeric"
-         ))
+           sim_input = "character",
+           gen_number = "numeric",
+           number_iterations = "numeric",
+           founder_freq = "ANY"
+         ),
+         prototype = list(founder_freq = NULL))
 
 # Generic for simulation method
 setGeneric("do_sim", function(object) standardGeneric("do_sim"))
@@ -66,6 +68,12 @@ setMethod("do_sim", "DartSim", function(object) {
   # and the pedigree of every individual, sampled or not
   if ("store_pedigree" %in% names(formals(gl.sim.WF.run))) {
     run.args$store_pedigree <- TRUE
+  }
+  # founders take the supplied base-population frequencies (founder_freq),
+  # on a dartR.sim that has the argument
+  if (!is.null(object@founder_freq) &&
+      "founder_freq" %in% names(formals(gl.sim.WF.run))) {
+    run.args$founder_freq <- object@founder_freq
   }
   res_sim <- do.call("gl.sim.WF.run", run.args)
   
