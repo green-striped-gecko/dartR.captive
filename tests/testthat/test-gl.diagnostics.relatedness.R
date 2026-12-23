@@ -412,3 +412,51 @@ test_that("ExtractParents keeps an individual stored in two generations once", {
   p <- ExtractParents(sims, 1)
   expect_equal(sort(p$id), c("A", "B", "C"))
 })
+
+test_that("inbred full sibs have higher pedigree kinship than outbred full sibs", {
+  # E,F are full sibs of unrelated founders (outbred); I,J are full sibs whose
+  # parents G,H are themselves full sibs, so I,J are inbred
+  ped <- data.frame(
+    id  = c("A", "B", "E", "F", "G", "H", "I", "J"),
+    dad = c(NA, NA, "A", "A", "A", "A", "G", "G"),
+    mom = c(NA, NA, "B", "B", "B", "B", "H", "H"),
+    stringsAsFactors = FALSE)
+  K <- pedigreeKinship(ped)
+  expect_equal(K["E", "F"], 0.25)
+  expect_gt(K["I", "J"], 0.25)
+  expect_equal(K["I", "J"], 0.375)
+})
+
+test_that("mergePedigreeTruth splits inbred full sibs into their own class", {
+  ped <- data.frame(
+    id  = c("A", "B", "E", "F", "G", "H", "I", "J"),
+    dad = c(NA, NA, "A", "A", "A", "A", "G", "G"),
+    mom = c(NA, NA, "B", "B", "B", "B", "H", "H"),
+    stringsAsFactors = FALSE)
+  rel <- data.frame(ind1 = c("E", "I"), ind2 = c("F", "J"),
+                    variable = "wang", value = c(0.26, 0.38),
+                    stringsAsFactors = FALSE)
+  res <- mergePedigreeTruth(rel, ped)
+  ef <- res[res$ind1 == "E" & res$ind2 == "F", ]
+  ij <- res[res$ind1 == "I" & res$ind2 == "J", ]
+  expect_equal(ef$RelDegree, "full_sibs")
+  expect_equal(ij$RelDegree, "inbred_full_sibs")
+  expect_true("inbred_full_sibs" %in% relationshipClasses)
+  expect_true(is.na(relationshipKinship[["inbred_full_sibs"]]))
+})
+
+test_that("sib_mating must be a single number between 0 and 1", {
+  skip_if_no_coancestry()
+  expect_error(
+    gl.diagnostics.relatedness(testset.gl[1:10, 1:50], sib_mating = -0.1,
+                               verbose = 0),
+    "sib_mating must be a single number between 0 and 1")
+  expect_error(
+    gl.diagnostics.relatedness(testset.gl[1:10, 1:50], sib_mating = 2,
+                               verbose = 0),
+    "sib_mating must be a single number between 0 and 1")
+  expect_error(
+    gl.diagnostics.relatedness(testset.gl[1:10, 1:50], sib_mating = c(0, 1),
+                               verbose = 0),
+    "sib_mating must be a single number between 0 and 1")
+})

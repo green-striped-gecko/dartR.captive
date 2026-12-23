@@ -650,8 +650,11 @@ pedigreeKinship <- function(ped) {
 # kinship when the pedigree has no inbreeding; a pair that the classifier
 # places in several classes keeps the closest one, and a pair in none of
 # them is "other_relatives" when its pedigree kinship is above 0 and
-# "unrelated" otherwise
+# "unrelated" otherwise. inbred_full_sibs are full sibs whose parents are
+# themselves related (sib_mating), so their kinship is above the 0.25 of
+# outbred full sibs with no single expected value (NA, as other_relatives)
 relationshipKinship <- c(parent_offspring = 0.25, full_sibs = 0.25,
+                         inbred_full_sibs = NA,
                          half_sibs = 0.125, grandparent_grandchild = 0.125,
                          avuncular = 0.125, full_first_cousins = 0.0625,
                          great_grandparent_grandchild = 0.0625,
@@ -721,6 +724,12 @@ mergePedigreeTruth <- function(relatedDf, ped) {
   none <- is.na(out$relationship)
   out$relationship[none] <- ifelse(!is.na(out$rel[none]) & out$rel[none] > 0,
                                    "other_relatives", "unrelated")
+
+  # full sibs whose parents are related (sib_mating) are inbred, so their exact
+  # pedigree kinship exceeds the 0.25 of outbred full sibs; split them out
+  inbred.fs <- !is.na(out$relationship) & out$relationship == "full_sibs" &
+    !is.na(out$rel) & out$rel > 0.25 + 1e-8
+  out$relationship[inbred.fs] <- "inbred_full_sibs"
 
   est.cols <- setdiff(colnames(out), c("ID1", "ID2", "relationship", "rel"))
   out <- data.frame(ind1 = out$ID1, ind2 = out$ID2,
