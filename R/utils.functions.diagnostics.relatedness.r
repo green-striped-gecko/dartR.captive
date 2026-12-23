@@ -820,6 +820,55 @@ calcBias <- function(inputDf, which_tests){
   })
 }
 
+# Assigns every pair to the relationship class whose simulated distribution of
+# an estimator gives the pair's value the highest density (equal priors), for
+# each estimator in est_cols. Returns, per estimator, the assigned class of
+# every row and the confusion matrix (true RelDegree against assigned) over
+# the pairs with a known class. Only classes with at least min.n simulated
+# pairs are candidates (a density needs enough pairs). Training and
+# classification use the same simulated pairs (in-sample), so the diagonal is
+# an optimistic bound and the off-diagonal shows where classes overlap.
+classifyPairs <- function(df, est_cols, min.n = 20) {
+  cls <- as.character(df$RelDegree)
+  counts <- table(cls[!is.na(cls)])
+  candidates <- names(counts)[counts >= min.n]
+  # order by the kinship ranking so the confusion matrix reads closest-first
+  candidates <- relationshipClasses[relationshipClasses %in% candidates]
+  assigned <- list()
+  confusion <- list()
+  for (est in est_cols) {
+    v <- df[[est]]
+    fin <- is.finite(v)
+    # a density function per candidate class with enough variable training
+    # values; approxfun extrapolates flat beyond the training range (rule = 2)
+    dens <- lapply(candidates, function(k) {
+      vals <- v[fin & !is.na(cls) & cls == k]
+      if (length(vals) >= 2 && stats::sd(vals) > 0) {
+        stats::approxfun(stats::density(vals), rule = 2)
+      } else {
+        NULL
+      }
+    })
+    names(dens) <- candidates
+    use.cls <- names(dens)[!vapply(dens, is.null, logical(1))]
+    a <- rep(NA_character_, nrow(df))
+    if (length(use.cls) > 0 && any(fin)) {
+      dmat <- vapply(use.cls, function(k) dens[[k]](v[fin]),
+                     numeric(sum(fin)))
+      if (is.null(dim(dmat))) {
+        dmat <- matrix(dmat, ncol = length(use.cls))
+      }
+      a[fin] <- use.cls[max.col(dmat, ties.method = "first")]
+    }
+    assigned[[est]] <- a
+    known <- !is.na(cls) & cls %in% use.cls
+    confusion[[est]] <- table(
+      true = factor(cls[known], levels = use.cls),
+      assigned = factor(a[known], levels = use.cls))
+  }
+  list(assigned = assigned, confusion = confusion)
+}
+
 # Copies the missing-data pattern of x onto simulated genotypes: each
 # simulated individual takes the missing loci of an individual of x drawn at
 # random from the same population (from all of x when the population is not

@@ -7,6 +7,7 @@ slotDescriptions[["MergedDf"]] <- "Final dataframe containing results of related
 slotDescriptions[["corOutList"]] <- "Results of correlation analysis"
 slotDescriptions[["corVals"]] <- "Output of correlation results between methods"
 slotDescriptions[["plotList"]] <- "List of plots"
+slotDescriptions[["classification"]] <- "Confusion matrix of true against assigned relationship class, per estimator"
 
 corrSlotDescriptions <- NULL
 corrSlotDescriptions[["rmsePlot"]] <- "Table of RMSE between pedigree and estimated kinship"
@@ -73,15 +74,17 @@ setMethod("do_sim", "DartSim", function(object) {
 })
 
 
-setClass("finalOutputClass", 
+setClass("finalOutputClass",
          slots = c(
            "InputDf" = "ANY",
            "SimOutput" = "ANY",
            "MergedDf" = "ANY",
            "corOutList" = "ANY",
-           "corVals" = "ANY", 
-           "plotList" = "ANY"
-         ))
+           "corVals" = "ANY",
+           "plotList" = "ANY",
+           "classification" = "ANY"
+         ),
+         prototype = list(classification = NULL))
 
 setMethod("show", signature =  "finalOutputClass", 
           definition = function(object){

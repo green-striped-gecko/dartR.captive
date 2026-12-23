@@ -1,5 +1,13 @@
 # dartR.captive 1.3.1
 
+* `gl.diagnostics.relatedness()` gains a `classifyOut` argument (default
+  FALSE). When TRUE it assigns each pair to the relationship class whose
+  simulated distribution of an estimator makes its value most likely (equal
+  priors), adds an `assigned_<estimator>` column per estimator to `MergedDf`,
+  and returns the confusion matrix of true against assigned class per
+  estimator in the new `@classification` slot, which shows where classes
+  overlap.
+
 * `gl.test.offspring()` no longer stops with "Allele frequencies must be
   finite and in [0,1]" when it estimates the allele frequencies from about
   `1 / (2 * epsilon)` individuals or more (50 at the default) and a locus

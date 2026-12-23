@@ -73,6 +73,12 @@
 #' @param biasOut Logical. If TRUE, return the bias of each estimator (mean
 #'   of estimated minus pedigree kinship), by relationship class
 #'   [default FALSE].
+#' @param classifyOut Logical. If TRUE, assign each pair to the relationship
+#'   class whose simulated distribution of an estimator makes its value most
+#'   likely (equal priors), adding an assigned-class column per estimator to
+#'   MergedDf, and return the confusion matrix of true against assigned class
+#'   per estimator (the @classification slot), which shows where classes
+#'   overlap. Needs a pedigree, from simulation or attached [default FALSE].
 #' @param simMissing Logical. If TRUE, each simulated individual takes the
 #'   missing loci of a random individual of x from the same population, so
 #'   the estimators face the missing data of x [default TRUE].
@@ -220,13 +226,16 @@
 #'       ne_expected, migrants_real, freq_shrink_lambda).
 #'     \item @MergedDf: one data frame per iteration, one row per pair, with
 #'       the estimates of each estimator; with a pedigree, also RelDegree
-#'       and rel; with a simulation, the generation of the pair.
+#'       and rel; with a simulation, the generation of the pair; with
+#'       \code{classifyOut}, an assigned_<estimator> column per estimator.
 #'     \item @corOutList: tables of bias, RMSE and variance by relationship
 #'       class (\code{biasOut}, \code{rmseOut}, \code{varOut}).
 #'     \item @corVals: correlations between estimators and with rel.
 #'     \item @plotList: plots per iteration; with a pedigree, estimates by
 #'       relationship class (boxplots and densities) and a tile plot of the
 #'       bias and RMSE of each estimator by class.
+#'     \item @classification: with \code{classifyOut}, one list per iteration
+#'       of the confusion matrix (true against assigned class) per estimator.
 #'   }
 #'
 #' @author Author(s): Ethan, Luis Mijangos. Custodian: Luis Mijangos -- Post
@@ -293,6 +302,7 @@ gl.diagnostics.relatedness <- function(
     nCores = 1,
     includedPed = FALSE,
     biasOut = FALSE,
+    classifyOut = FALSE,
     simMissing = TRUE,
     Ne = NULL,
     neest.path = NULL,
@@ -396,6 +406,14 @@ gl.diagnostics.relatedness <- function(
   if (nLoc(x) == 0 && verbose >= 1) {
     cat(warn(
       "  Input genlight object has no loci - results may be meaningless\n"))
+  }
+  if (!is.logical(classifyOut) || length(classifyOut) != 1) {
+    stop(error("classifyOut must be TRUE or FALSE\n"))
+  }
+  if (classifyOut && !(run_sim || includedPed)) {
+    stop(error(
+      "Cannot classify pairs without a pedigree, either from simulation or",
+      " attached to the input. Set classifyOut to FALSE or run_sim to TRUE\n"))
   }
 
   # DO THE JOB ----
@@ -775,6 +793,29 @@ if (!all(keep.loc)) x <- x[, keep.loc]
 
   }
 
+  # 4b. Classify pairs by relationship class
+  # Each pair is assigned to the class whose simulated distribution of an
+  # estimator makes its value most likely (equal priors). The assigned class
+  # is added to MergedDf (one column per estimator) and the confusion matrix
+  # of true against assigned class, per estimator, is returned, showing where
+  # classes overlap.
+  if (classifyOut) {
+    est.cols <- which_tests[which_tests %in% colnames(finalClassValues[[
+      "MergedDf"]][[1]])]
+    classification <- vector("list", length(finalClassValues[["MergedDf"]]))
+    for (i in seq_along(finalClassValues[["MergedDf"]])) {
+      df <- finalClassValues[["MergedDf"]][[i]]
+      cl <- classifyPairs(df, est.cols)
+      for (est in names(cl$assigned)) {
+        df[[paste0("assigned_", est)]] <- cl$assigned[[est]]
+      }
+      finalClassValues[["MergedDf"]][[i]] <- df
+      classification[[i]] <- cl$confusion
+    }
+    names(classification) <- names(finalClassValues[["MergedDf"]])
+    finalClassValues[["classification"]] <- classification
+  }
+
   # 5. Construct plots
   if (IncludePlots) {
     for (i in seq_along(finalClassValues[["MergedDf"]])) {
@@ -803,6 +844,7 @@ if (!all(keep.loc)) x <- x[, keep.loc]
   templateClass@corVals <- finalClassValues[["corVals"]]
   templateClass@corOutList <- finalClassValues[["corOutList"]]
   templateClass@plotList <- finalClassValues[["plotList"]]
+  templateClass@classification <- finalClassValues[["classification"]]
 
   return(templateClass)
 

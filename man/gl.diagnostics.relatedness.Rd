@@ -27,6 +27,7 @@ gl.diagnostics.relatedness(
   nCores = 1,
   includedPed = FALSE,
   biasOut = FALSE,
+  classifyOut = FALSE,
   simMissing = TRUE,
   Ne = NULL,
   neest.path = NULL,
@@ -115,6 +116,13 @@ parents 0 or NA) and the estimates of x are compared with it
 of estimated minus pedigree kinship), by relationship class
 [default FALSE].}
 
+\item{classifyOut}{Logical. If TRUE, assign each pair to the relationship
+class whose simulated distribution of an estimator makes its value most
+likely (equal priors), adding an assigned-class column per estimator to
+MergedDf, and return the confusion matrix of true against assigned class
+per estimator (the @classification slot), which shows where classes
+overlap. Needs a pedigree, from simulation or attached [default FALSE].}
+
 \item{simMissing}{Logical. If TRUE, each simulated individual takes the
 missing loci of a random individual of x from the same population, so
 the estimators face the missing data of x [default TRUE].}
@@ -165,13 +173,16 @@ An S4 object with the slots:
       ne_expected, migrants_real, freq_shrink_lambda).
     \item @MergedDf: one data frame per iteration, one row per pair, with
       the estimates of each estimator; with a pedigree, also RelDegree
-      and rel; with a simulation, the generation of the pair.
+      and rel; with a simulation, the generation of the pair; with
+      \code{classifyOut}, an assigned_<estimator> column per estimator.
     \item @corOutList: tables of bias, RMSE and variance by relationship
       class (\code{biasOut}, \code{rmseOut}, \code{varOut}).
     \item @corVals: correlations between estimators and with rel.
     \item @plotList: plots per iteration; with a pedigree, estimates by
       relationship class (boxplots and densities) and a tile plot of the
       bias and RMSE of each estimator by class.
+    \item @classification: with \code{classifyOut}, one list per iteration
+      of the confusion matrix (true against assigned class) per estimator.
   }
 }
 \description{
