@@ -22,6 +22,7 @@ gl.diagnostics.relatedness(
   run.e9 = FALSE,
   E9Inbreed = FALSE,
   e9Path = NULL,
+  run.king = FALSE,
   verbose = NULL,
   e9parallel = FALSE,
   nCores = 1,
@@ -95,6 +96,12 @@ inbreeding [default FALSE].}
 
 \item{e9Path}{Path to the folder with the EMIBD9 binaries, needed when
 \code{run.e9 = TRUE} [default NULL].}
+
+\item{run.king}{Logical. If TRUE, also estimate kinship with the
+KING-robust estimator (Manichaikul et al. 2010), computed in R from
+called genotypes and needing no allele frequencies. Added as an estimator
+named "KING" alongside the coancestry estimators, the GRM and, if run,
+EMIBD9 [default FALSE].}
 
 \item{verbose}{Verbosity: 0, silent or fatal errors; 1, begin and end and
 warnings; 2, progress log, including Ne, founder inbreeding and family
@@ -289,8 +296,9 @@ The estimators in \code{which_tests} are computed by
 simulation needs a recent dartR.sim (store_founders, store_pedigree,
 ne_phase2, inbreeding_founders, sample_families). Estimating Ne needs
 dartR.popgen and NeEstimator; reconstructing families needs COLONY; the
-EMIBD9 estimates need EMIBD9. A run of 2 iterations on 81 individuals and
-557 loci takes about a minute.
+EMIBD9 estimates need EMIBD9. The optional KING-robust estimator
+(\code{run.king = TRUE}) is computed in R and needs nothing extra. A run of
+2 iterations on 81 individuals and 557 loci takes about a minute.
 }
 }
 \examples{

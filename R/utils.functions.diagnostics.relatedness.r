@@ -44,14 +44,52 @@ GRM_clean <- function(input){
   return(GRM_col$Freq)
 }
 
+# KING-robust kinship (Manichaikul et al. 2010) for every pair, from called
+# genotypes. Reuses the called-genotype core of dartR.base's
+# gl.report.replicates.KING (its internal .king_calls9 / .king_stats): the nine
+# genotype-pair counts A-I over shared loci via indicator cross-products, then
+# kinship = (E - 2(C + G)) / (B + D + H + F + 2E). None of it needs allele
+# frequencies. KING is already a kinship coefficient, so - unlike the coancestry
+# estimators and the GRM - it is NOT halved. Pairs are returned in the same
+# sorted-name lower-triangle order as GRM_clean, so the column binds by position.
+KING_clean <- function(input, block = 5000L){
+  G <- as.matrix(input)                       # individuals x loci, 0/1/2/NA
+  G <- G[order(rownames(G)), , drop = FALSE]
+  n <- nrow(G)
+  # acc holds the six distinct genotype-pair count matrices; the other three
+  # cells are their transposes (a pair's counts are symmetric under swapping)
+  acc <- rep(list(matrix(0, n, n)), 6)
+  for (b in split(seq_len(ncol(G)), ceiling(seq_len(ncol(G)) / block))) {
+    g <- G[, b, drop = FALSE]
+    ind <- lapply(0:2, function(v){ m <- (g == v) * 1; m[is.na(m)] <- 0; m })
+    acc[[1]] <- acc[[1]] + tcrossprod(ind[[1]], ind[[1]])  # (0,0)
+    acc[[2]] <- acc[[2]] + tcrossprod(ind[[2]], ind[[1]])  # B: (1,0)
+    acc[[3]] <- acc[[3]] + tcrossprod(ind[[3]], ind[[1]])  # C: (2,0)
+    acc[[4]] <- acc[[4]] + tcrossprod(ind[[2]], ind[[2]])  # E: (1,1)
+    acc[[5]] <- acc[[5]] + tcrossprod(ind[[3]], ind[[2]])  # F: (2,1)
+    acc[[6]] <- acc[[6]] + tcrossprod(ind[[3]], ind[[3]])  # (2,2)
+  }
+  B <- acc[[2]]; C <- acc[[3]]; E <- acc[[4]]; Fm <- acc[[5]]
+  D <- t(acc[[2]]); Gm <- t(acc[[3]]); H <- t(acc[[5]])
+  K <- (E - 2 * (C + Gm)) / (B + D + H + Fm + 2 * E)
+  dimnames(K) <- list(rownames(G), rownames(G))
+  K[upper.tri(K)] <- NA
+  as.data.frame(as.table(K))$Freq
+}
 
-# Cleanup relatedness output 
-cleanup_rel <- function(input_val, testSelect=NULL, coancestry.path = NULL){
+# Cleanup relatedness output
+cleanup_rel <- function(input_val, testSelect=NULL, coancestry.path = NULL,
+                        run.king = FALSE){
   rel_cal <- cbind(coanct_clean(input_val, coanctTests=testSelect,
                                 coancestry.path = coancestry.path),
                    GRM_clean(input_val))
+  est.names <- c(testSelect, "rrBLUP")
+  if (isTRUE(run.king)) {
+    rel_cal <- cbind(rel_cal, KING_clean(input_val))
+    est.names <- c(est.names, "KING")
+  }
   rel_cal <- rel_cal[complete.cases(rel_cal[testSelect]),]
-  colnames(rel_cal) <- c("ind1","ind2", testSelect, "rrBLUP")
+  colnames(rel_cal) <- c("ind1","ind2", est.names)
   rel_plot_2 <- reshape2::melt(rel_cal, id.vars = c("ind1","ind2"))
   
   #rel_plot_2 <- rel_cal %>%

@@ -1,5 +1,12 @@
 # dartR.captive 1.3.1
 
+* `gl.diagnostics.relatedness()` gains `run.king`: when TRUE it adds the
+  KING-robust estimator (Manichaikul et al. 2010) alongside the coancestry
+  estimators, the GRM and, if run, EMIBD9. KING is computed in R from called
+  genotypes (reusing the called-genotype core of
+  `dartR.base::gl.report.replicates.KING`), needs no allele frequencies and no
+  extra program, and appears as the estimator "KING" in the bias, RMSE and
+  variance summaries and plots. Default FALSE, so existing calls are unchanged.
 * `gl.test.offspring()` no longer stops with "Allele frequencies must be
   finite and in [0,1]" when it estimates the allele frequencies from about
   `1 / (2 * epsilon)` individuals or more (50 at the default) and a locus

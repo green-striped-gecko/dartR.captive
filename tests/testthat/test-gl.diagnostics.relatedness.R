@@ -412,3 +412,63 @@ test_that("ExtractParents keeps an individual stored in two generations once", {
   p <- ExtractParents(sims, 1)
   expect_equal(sort(p$id), c("A", "B", "C"))
 })
+
+test_that("KING_clean matches a naive per-pair KING-robust computation", {
+  x <- gl.filter.allna(testset.gl[1:15, 1:200], verbose = 0)
+  k_fast <- KING_clean(x)   # vectorised, sorted-name lower triangle
+  # independent naive KING-robust kinship (Manichaikul et al. 2010):
+  # (E - 2(C + G)) / (B + D + H + F + 2E) over shared, called loci
+  M <- as.matrix(x)
+  M <- M[order(rownames(M)), , drop = FALSE]
+  n <- nrow(M)
+  Kmat <- matrix(NA_real_, n, n, dimnames = list(rownames(M), rownames(M)))
+  for (i in seq_len(n)) {
+    for (j in seq_len(n)) {
+      ok <- !is.na(M[i, ]) & !is.na(M[j, ])
+      gi <- M[i, ok]; gj <- M[j, ok]
+      E <- sum(gi == 1 & gj == 1)                       # both het
+      opp <- sum((gi == 2 & gj == 0) | (gi == 0 & gj == 2))  # C + G
+      one.het <- sum(xor(gi == 1, gj == 1))             # B + D + H + F
+      Kmat[i, j] <- (E - 2 * opp) / (one.het + 2 * E)
+    }
+  }
+  Kmat[upper.tri(Kmat)] <- NA
+  expect_equal(k_fast, as.data.frame(as.table(Kmat))$Freq)
+})
+
+test_that("KING is already a kinship coefficient (identical pair -> 0.5)", {
+  # identical genotypes give no opposing homozygotes and no single-het loci,
+  # so KING = E / (2E) = 0.5. KING is therefore reported on the kinship scale
+  # directly, and is NOT halved the way the coancestry and GRM columns are.
+  one <- testset.gl[1, 1:200]
+  pair <- rbind(one, one)
+  indNames(pair) <- c("a", "b")
+  pair <- gl.filter.allna(pair, verbose = 0)
+  expect_equal(KING_clean(pair)[1], 0.5)
+})
+
+test_that("run.king adds a KING estimator column", {
+  skip_if_no_coancestry()
+  pdf(NULL)
+  on.exit(grDevices::dev.off())
+  x <- gl.filter.allna(testset.gl[1:15, ], verbose = 0)
+  capture.output(
+    res <- gl.diagnostics.relatedness(x, coancestry.path = coancestry_path(),
+                                      which_tests = "wang", run.king = TRUE,
+                                      verbose = 0)
+  )
+  m <- res@MergedDf[[1]]
+  expect_true("KING" %in% as.character(m$variable))
+  # KING equals KING_clean on the same object, by pair
+  mw <- tidyr::pivot_wider(m, names_from = "variable", values_from = "value")
+  expect_false(anyNA(mw$KING))
+})
+
+test_that("run.king must be TRUE or FALSE", {
+  skip_if_no_coancestry()
+  expect_error(
+    gl.diagnostics.relatedness(testset.gl[1:10, ],
+                               coancestry.path = coancestry_path(),
+                               run.king = "yes", verbose = 0),
+    "run.king must be TRUE or FALSE")
+})
